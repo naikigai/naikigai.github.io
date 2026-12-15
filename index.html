@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abhishek Marrivaju</title>
+<meta name="claude:search" content="A personal website for a backend engineer who works in Rust and distributed systems. The first screen is a 3D night scene of a request router: glowing requests flow from clients through a router to four upstream servers, and visitors can take servers down to watch retries and a circuit breaker reroute traffic. Below are work history, projects, a study notebook and an orange contact band. Built with three.js, with a flat 2D fallback.">
+<meta name="description" content="Abhishek Marrivaju, backend engineer in Hyderabad. Rust and distributed systems.">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script>
+  // If the scripts fail to load, show everything anyway after 3 seconds.
+  setTimeout(function () {
+    if (!window.siteReady) document.documentElement.classList.add('ready', 'failsafe');
+  }, 3000);
+</script>
+<style>.failsafe .reveal{opacity:1;transform:none}</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="me" href="#hero"><canvas class="mini" id="avatarMini" width="28" height="28" aria-hidden="true"></canvas><b>Abhi</b></a>
+    <nav aria-label="Sections">
+      <a href="#work">Work</a>
+      <a href="#projects">Projects</a>
+      <a href="#notebook">Notebook</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- HERO: the 3D router scene fills the band; text and controls sit on top -->
+  <section class="hero" id="hero" aria-label="Introduction">
+    <canvas id="scene" aria-label="A live 3D router: requests flow from clients through a router to four upstream servers. Use the buttons below to change the strategy or take a server down."></canvas>
+    <div id="labels" aria-hidden="true"></div>
+
+    <div class="wrap hero-copy">
+      <div class="who fade" style="--i:0">
+        <canvas class="avatar" id="avatar" width="80" height="80" role="img" aria-label="Dot-matrix portrait of Abhishek"></canvas>
+        <p class="where"><i></i>Backend engineer, Hyderabad</p>
+      </div>
+      <h1>
+        <span class="mask"><span style="--i:1">Abhishek</span></span><br>
+        <span class="mask"><span style="--i:2">Marrivaju</span></span>
+      </h1>
+      <p class="lead fade" style="--i:3">I write Rust and build distributed systems. I've worked on payment routing at Juspay and AI search at ServiceNow, and I'm now building an open-source GPU cost router.</p>
+      <p class="hint fade" style="--i:4">Behind this text is a live router. Click or tap a server on the right to take it down, and watch traffic reroute.</p>
+    </div>
+
+    <div class="hud">
+      <div class="wrap">
+        <div class="glass fade" style="--i:5">
+          <div class="readout">
+            <div><span>Requests</span><b id="rTotal">0</b></div>
+            <div><span>Succeeded</span><b id="rOk">100%</b></div>
+            <div><span>Retried</span><b id="rRetry">0</b></div>
+            <div><span>Avg cost</span><b id="rCost">$0.00</b></div>
+            <div><span>Avg latency</span><b id="rLat">0 ms</b></div>
+          </div>
+          <div class="ctl">
+            <div class="grp" id="strat" role="group" aria-label="Routing strategy">
+              <button data-s="cheap" aria-pressed="true">Cheapest</button>
+              <button data-s="fast" aria-pressed="false">Fastest</button>
+              <button data-s="rr" aria-pressed="false">Round robin</button>
+            </div>
+            <div class="grp" id="nodeBtns" role="group" aria-label="Take a server up or down"></div>
+            <div class="grp">
+              <button id="play" aria-pressed="false">Pause</button>
+              <button id="reset">Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WORK -->
+  <section id="work">
+    <div class="wrap">
+      <h2 class="reveal">Work</h2>
+      <p class="lead reveal">Systems that move money and find things, where a wrong answer or a slow one costs someone.</p>
+      <div class="jobs" id="jobs"></div>
+    </div>
+  </section>
+
+  <!-- PROJECTS -->
+  <section id="projects" style="padding-top:0">
+    <div class="wrap">
+      <h2 class="reveal">Projects</h2>
+      <p class="lead reveal">Things I build to understand a problem from the inside.</p>
+      <div class="grid" id="cards"></div>
+    </div>
+  </section>
+
+  <!-- NOTEBOOK -->
+  <section id="notebook" style="padding-top:0">
+    <div class="wrap">
+      <h2 class="reveal">Notebook</h2>
+      <p class="lead reveal">What I'm studying right now.</p>
+      <div class="notes" id="notes"></div>
+    </div>
+  </section>
+
+  <!-- CONTACT -->
+  <section class="contact" id="contact">
+    <div class="wrap">
+      <div style="display:grid;gap:18px">
+        <h2>Say hello</h2>
+        <p style="max-width:30em;font-size:18px">If you're working on routing, payments, infra or anything in Rust, I'd like to hear about it.</p>
+        <p class="clock" id="clock">Hyderabad</p>
+      </div>
+      <div class="links" id="links"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© 2026 Abhishek Marrivaju. Written by hand in HTML, CSS and JavaScript, with three.js for the 3D.</div>
+</footer>
+
+<!-- three.js (pinned version) gives a global THREE. If it fails to load, main.js uses the 2D scene. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
