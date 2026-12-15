@@ -264,6 +264,9 @@ export function createHead(canvas, { reduced = false } = {}) {
       const R = p.part === 0 ? head : p.part === 1 ? neck : body;
       const [x, y, z] = rotate(p.x + p.ox, p.y + p.oy, p.z + p.oz, R[0], R[1], R[2], R[3]);
       const facing = facingOf(p.nx, p.ny, p.nz, R[0], R[1], R[2], R[3]);
+      // A dot flying in from the load animation can pass the camera. Skip it:
+      // a negative depth would give a negative circle size, and canvas throws on that.
+      if (camZ - z < 0.6) continue;
       const persp = camZ / (camZ - z);
       const sx = cx + x * scale * persp, sy = cy - y * scale * persp;
 
@@ -274,7 +277,7 @@ export function createHead(canvas, { reduced = false } = {}) {
       const dh = Math.hypot(sx - hover.x, sy - hover.y);
       if (dh < 70) alpha = Math.min(1, alpha + (1 - dh / 70) * 0.5);   // glow under the pointer
 
-      const r = base * persp * (0.8 + 1.0 * feature);
+      const r = Math.max(0.3, base * persp * (0.8 + 1.0 * feature));
       const level = clamp(Math.round(alpha * (LEVELS - 1)), 0, LEVELS - 1);
       buckets[(feature > 0.25 ? 0 : LEVELS) + level].push(sx, sy, r);
     }

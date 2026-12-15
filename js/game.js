@@ -233,7 +233,11 @@ export function createGame(canvas, { onUpdate = () => {} } = {}) {
 
   function send(i) {
     if (mode !== 'play') return;
-    if (!engine.dispatch(i)) floats.push({ text: 'queue is empty', x: L.router.x, y: L.router.y - 40, c: WHITE, t: 0 });
+    if (engine.dispatch(i)) return;
+    // one 'queue is empty' note at a time, so mashing keys doesn't stack copies
+    const note = floats.find(f => f.text === 'queue is empty');
+    if (note) note.t = 0;
+    else floats.push({ text: 'queue is empty', x: L.router.x, y: L.router.y - 40, c: WHITE, t: 0 });
   }
 
   // ---- controls used by main.js ----

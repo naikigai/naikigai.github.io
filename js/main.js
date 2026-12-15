@@ -30,15 +30,23 @@ io.observe($('play'));
 
 let last = 0;
 function loop(now) {
+  // Ask for the next frame first, and draw each part inside try/catch: if one
+  // of them throws, the other keeps running instead of the whole loop stopping.
+  requestAnimationFrame(loop);
   const dt = Math.min(50, now - (last || now));   // cap dt so a background tab doesn't jump
   last = now;
-  if (onScreen.hero) head.frame(now);
+  if (onScreen.hero) safely('head', () => head.frame(now));
   if (onScreen.play) {
     // With reduced motion, the demo doesn't play by itself; it waits for Start.
     const still = reduced && game.mode === 'demo';
-    game.frame(still ? 0 : dt, now);
+    safely('game', () => game.frame(still ? 0 : dt, now));
   }
-  requestAnimationFrame(loop);
+}
+const reported = new Set();
+function safely(name, fn) {
+  try { fn(); } catch (e) {
+    if (!reported.has(name)) { reported.add(name); console.error(`${name} failed to draw:`, e); }
+  }
 }
 requestAnimationFrame(loop);
 
@@ -62,7 +70,7 @@ $('gAuto').addEventListener('click', () => game.setAuto(!game.info().auto));
 // being played, so the keys don't do anything surprising elsewhere.
 addEventListener('keydown', (e) => {
   if (!onScreen.play || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.target.closest('input, textarea')) return;
+  if (e.target instanceof Element && e.target.closest('input, textarea')) return;
   if (game.mode === 'play' && e.key >= '1' && e.key <= '4') { e.preventDefault(); game.send(+e.key - 1); }
   if (e.key === 'p' || e.key === 'P') game.togglePause();
 });
@@ -89,7 +97,7 @@ function showOverlay(i) {
   o.className = 'overlay';
   o.hidden = false;
   if (i.mode === 'demo') {
-    o.innerHTML = `<p>${reduced ? 'Press Start to play.' : 'Autopilot is playing a demo.'} Press Start to take over: you route, and autopilot switches off.</p>`;
+    o.innerHTML = `<p>${reduced ? 'Press Start to play: you route each request to a server.' : 'Autopilot is playing a demo. Press Start to take over: you route, and autopilot switches off.'}</p>`;
   } else if (i.mode === 'paused') {
     o.className = 'overlay center';
     o.innerHTML = `<h3>Paused</h3><button type="button" data-act="pause">Resume</button>`;
@@ -106,7 +114,7 @@ function showOverlay(i) {
   }
 }
 $('overlay').addEventListener('click', (e) => {
-  const act = e.target.closest('button')?.dataset.act;
+  const act = (e.target instanceof Element ? e.target.closest('button') : null)?.dataset.act;
   if (act === 'start') game.start();
   if (act === 'pause') game.togglePause();
 });
