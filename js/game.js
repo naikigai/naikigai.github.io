@@ -16,7 +16,9 @@
 //
 // The file has two halves:
 //   createEngine()  the rules, with no drawing (so it can be tested in Node)
-//   createGame()    draws the engine on a canvas and handles clicks and keys
+//   createGame()    draws the engine on a flat canvas and handles clicks and keys
+//                   (router3d.js draws the same engine in 3D; this one is the
+//                   fallback when WebGL isn't available)
 
 export const SERVERS = [
   { id: 'A', note: 'cheap, slow',  cost: 1, lat: 2400, flaky: 1 },
@@ -27,7 +29,7 @@ export const SERVERS = [
 export const CAP = 3;            // requests a server works on at once
 export const QUEUE_MAX = 8;      // requests the router can hold
 export const LIVES = 5;          // error budget
-const FLIGHT = 350;              // ms from router to server
+export const FLIGHT = 350;       // ms from router to server
 const KINDS = {
   normal: { deadline: 6500, pay: 5 },
   urgent: { deadline: 2800, pay: 10 },
@@ -195,7 +197,7 @@ export function createGame(canvas, { onUpdate = () => {} } = {}) {
   let assisted = false;       // did the player use autopilot this round?
   let W = 0, H = 0, dpr = 1, L = null;
   const floats = [];          // floating "+$4" and "server down" texts
-  let seen = 0;               // events already turned into floats
+  let lastEvent = null;       // the last engine event already turned into a float
   let hoverServer = -1;
 
   function resize() {
@@ -241,7 +243,7 @@ export function createGame(canvas, { onUpdate = () => {} } = {}) {
   }
 
   // ---- controls used by main.js ----
-  function start() { engine.reset(); floats.length = 0; seen = 0; mode = 'play'; auto = false; assisted = false; onUpdate(info()); }
+  function start() { engine.reset(); floats.length = 0; lastEvent = null; mode = 'play'; auto = false; assisted = false; onUpdate(info()); }
   function togglePause() { if (mode === 'play') mode = 'paused'; else if (mode === 'paused') mode = 'play'; onUpdate(info()); }
   function setAuto(v) {
     if (!v && mode === 'demo') return start();   // switching autopilot off in the demo means you want to play
@@ -258,14 +260,15 @@ export function createGame(canvas, { onUpdate = () => {} } = {}) {
     if (mode === 'demo' || mode === 'play') {
       engine.step(dt, { auto });
       if (s.over) {
-        if (mode === 'demo') { engine.reset(); seen = 0; }   // the demo just starts again
+        if (mode === 'demo') { engine.reset(); lastEvent = null; }   // the demo just starts again
         else mode = 'over';
       }
     }
-    // turn new events into floating text
-    if (seen > s.events.length) seen = 0;
-    for (; seen < s.events.length; seen++) {
-      const e = s.events[seen];
+    // turn new events into floating text. The engine keeps only its last 60
+    // events, so look up the last one we handled instead of keeping a count.
+    const from = lastEvent ? s.events.lastIndexOf(lastEvent) + 1 : 0;
+    for (let k = from; k < s.events.length; k++) {
+      const e = s.events[k];
       // Texts about a server appear just left of its box, on the end of its wire.
       const at = e.where === 'router' ? { x: L.router.x, y: L.router.y - 34 }
         : { x: L.boxes[e.where].x - (L.narrow ? 30 : 60), y: L.boxes[e.where].y + L.boxes[e.where].h / 2 };
@@ -275,6 +278,7 @@ export function createGame(canvas, { onUpdate = () => {} } = {}) {
       if (e.type === 'retry') floats.push({ text: `${e.n} retried`, x: L.router.x, y: L.router.y - 30, c: AMBER, t: 0 });
       if (e.type === 'up') floats.push({ text: `${SERVERS[e.where].id} is back`, ...at, c: WHITE, t: 0 });
     }
+    if (s.events.length) lastEvent = s.events[s.events.length - 1];
     for (const f of floats) f.t += dt;
     while (floats.length && floats[0].t > 1400) floats.shift();
 

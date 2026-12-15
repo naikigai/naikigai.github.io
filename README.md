@@ -1,17 +1,24 @@
 # Abhishek Marrivaju: personal website
 
-A hand-written static site: plain HTML, CSS and JavaScript modules.
-No framework, no libraries, no build step, no `npm install`. Open
-`index.html` through any static server and it runs.
+A hand-written static site: plain HTML, CSS and JavaScript modules, with
+[three.js](https://threejs.org) for the 3D. No framework and no build step
+for the site itself. Open `index.html` through any static server and it runs.
 
 ```
-index.html          the page skeleton: header, hero, game, sections, footer
-css/style.css       all styles, top to bottom in page order
-js/main.js          wires everything together and runs the animation loop
-js/head.js          the 3D head made of dots (plain canvas 2D, no 3D library)
-js/game.js          "Be the router": the rules, then the drawing
-js/content.js       every bit of text in Work, Projects, Notebook and Contact
-assets/favicon.png  the tab icon
+index.html           the page skeleton: header, hero, game, sections, footer
+css/style.css        all styles, top to bottom in page order
+js/main.js           wires everything together and runs the animation loop
+js/head3d.js         the 3D head: loads the model, lights it, turns it
+js/router3d.js       "Be the router" drawn in 3D
+js/game.js           the game's rules (createEngine), plus a flat 2D board
+                     used when WebGL isn't available
+js/head.js           a head made of dots, the fallback when WebGL isn't available
+js/content.js        every bit of text in Work, Projects, Notebook and Contact
+js/vendor/three.js   the parts of three.js the site uses, in one file
+assets/head.json     the head's shape (see tools/README.md)
+assets/skin.jpg      its colour texture; normal.jpg and rough.jpg add detail
+assets/favicon.png   the tab icon
+tools/               the scripts that made the head files and three.js bundle
 ```
 
 ## Run it locally
@@ -26,35 +33,32 @@ Then open http://localhost:8000.
 
 ## How it fits together
 
-### 1. The head (`js/head.js`)
+### 1. The head (`js/head3d.js`)
 
-There's no 3D library. A 3D point is just `(x, y, z)`, and three small steps
-turn a list of points into a turning head:
+The head is a real 3D scan of a person (the "Infinite" head by Lee
+Perry-Smith, CC BY 3.0), reshaped and repainted toward my photo: slimmer
+face, open dark eyes, thick brows, short dark hair, a T-shirt.
+`tools/README.md` explains how those files were made. In the browser:
 
-- **Build the shape once** (`buildHead`). Start with points spread evenly
-  over a sphere (a "Fibonacci sphere": each point turns by the golden angle).
-  Then push them around: stretch into an egg, narrow the jaw, add a bump for
-  the nose and dips for the eye sockets. Ears, a neck and shoulders are
-  separate groups of points.
-- **Shade from a darkness map.** `FACE` is 54 rows of hex characters made
-  once from a photo (`0` light, `f` dark). Points on the front look up how
-  dark that spot is; the top and back count as hair. Dark spots become big
-  orange dots, skin becomes small pale dots. The photo itself isn't in the repo.
-- **Every frame** (`frame`): rotate each point by `yaw` (turn left/right)
-  and `pitch` (nod), then project it: `screenX = x * scale * camZ / (camZ - z)`.
-  Dividing by depth is all perspective is: closer points spread out.
-  A point's normal says which way its surface faces; after rotating, its z
-  part tells you if it faces the camera, so the back of the head is drawn faint.
+- **Loading:** `head.json` is decoded into arrays: positions, normals (which
+  way each point of the surface faces), texture coordinates, triangles.
+- **Skin:** `MeshPhysicalMaterial` with three textures: colour (`skin.jpg`),
+  a normal map that fakes small bumps like pores (`normal.jpg`), and how
+  shiny each spot is (`rough.jpg`).
+- **Lights:** a warm key light from the front right that casts shadows, an
+  orange rim light from behind (the site's colour), a cool one on the other
+  side, and a soft "room" reflection so the skin isn't flat.
+- **Hair:** seven layers of the scalp, each pushed a bit further out. A
+  strand texture cuts holes in them, more in the outer layers, so the hair
+  looks soft and uneven instead of like a helmet. (Games draw fur this way.)
+- **Eyes:** two spheres with a painted iris, inside a group that turns with
+  the head; each frame they `lookAt` a point toward your pointer.
+- **Turning:** dragging changes a target yaw/pitch; the real values follow
+  it like a spring. Each point turns by a weight: 1 on the head, 0 on the
+  shoulders, in between on the neck, so only the neck twists.
 
-Drawing 7,000 circles one by one is slow if you change colour each time, so
-points go into "buckets" by colour and brightness and each bucket is filled
-in one go. `globalCompositeOperation = 'lighter'` adds overlapping dots
-together, which is where the glow comes from.
-
-Interaction: the head eases toward your pointer, dragging spins it (and it
-keeps spinning a little when you let go, because the last drag speed decays
-by 6% a frame), arrow keys turn it, and a double click gives every dot an
-offset along its normal that shrinks back to 0 by 7% a frame.
+If WebGL is missing or the model can't load, `main.js` swaps in the dot head
+from `js/head.js`, which only needs a 2D canvas.
 
 ### 2. The game (`js/game.js`)
 
@@ -71,8 +75,17 @@ Split in two halves on purpose:
   console.log(e.state.served, e.state.failed, e.state.money);
   ```
 
-- **`createGame(canvas)`** draws that state and turns clicks and keys into
-  `dispatch(i)` calls.
+- **Drawing:** `js/router3d.js` draws that state in 3D: clients on the
+  left, the queue with a ring per request that empties as its deadline gets
+  close, the spinning router (faster as the queue fills), the wires with a
+  trickle of particles, and the servers. A server's three small moons are
+  its 3 work slots; an orange ring means its circuit breaker is open; red
+  with a cross means it's down. Labels and the "+$4" texts are HTML on top
+  of the canvas, placed by projecting 3D points to the screen. Clicks find
+  the server with a `Raycaster` (a line from the camera through the pointer).
+  `createGame(canvas)` in `game.js` is the flat version, used without WebGL.
+  Both have the same controls (`start`, `send`, `setAuto`...), so `main.js`
+  doesn't care which one it got.
 
 The ideas in it are the ones a real router deals with:
 
@@ -124,10 +137,11 @@ Search `content.js` for `ph(`. Each one is a dashed orange pill on the page:
 
 ## Ideas to try next
 
-- Add a fifth server: one line in `SERVERS` in `game.js`; the layout adapts if you divide the box height by `SERVERS.length`.
+- Add a fifth server: one line in `SERVERS` in `game.js`, plus a position in `layout()` in `router3d.js`.
 - Make autopilot smarter: weigh cost against how close the deadline is.
 - Add a "rate limiter" power-up that drops normal requests when the queue is full.
-- Change the head's colour, dot count, or swap `ctx.arc` for `ctx.fillRect` for a pixel look.
+- Use your own face: make a `.glb` avatar from a photo with a photo-to-avatar tool and load it with three.js's `GLTFLoader` in `head3d.js`.
+- Change the router's colours or speeds in `router3d.js` (the `C` colours at the top, `spin` in `frame`).
 - Write a short post for each Notebook topic and link it.
 
 ## Deploying on GitHub Pages
@@ -152,3 +166,11 @@ Jekyll files; the home page doesn't depend on them.
 
 Pages on a private repo needs a paid GitHub plan, so on a free account the
 repo has to be public first (Settings → General → Danger Zone).
+
+## Credits
+
+- Head: based on the "Infinite" 3D head scan by Lee Perry-Smith
+  (Infinite-Realities, www.ir-ltd.net), licensed under
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), from the three.js
+  examples. Reshaped and repainted for this site.
+- 3D: [three.js](https://threejs.org) (MIT licence).

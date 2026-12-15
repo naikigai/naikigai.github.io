@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Abhishek Marrivaju</title>
-<meta name="claude:search" content="A personal website for a backend engineer who works in Rust and distributed systems. The first screen shows a large 3D head made of glowing orange dots that visitors can drag to turn, beside the owner's name and a short description. Below it is a game called Be the router: visitors send queued requests to four servers with different costs and speeds while servers go down, and an autopilot shows how a real router would play. Then work history, projects, a study notebook and an orange contact band.">
+<meta name="claude:search" content="A personal website for a backend engineer who works in Rust and distributed systems. The first screen shows a large, shaded 3D head of the owner, built from a real head scan and restyled, that visitors can drag to turn, beside the owner's name and a short description. Below it is a 3D game called Be the router: glowing requests queue at a spinning router and visitors send each one to one of four servers with different costs and speeds while servers go down, and an autopilot shows how a real router would play. Then work history, projects, a study notebook and an orange contact band.">
 <meta name="description" content="Abhishek Marrivaju, backend engineer in Hyderabad. Rust and distributed systems.">
 <link rel="icon" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,12 +35,12 @@
 </header>
 
 <main>
-  <!-- HERO: a 3D dot head on the left, who I am on the right -->
+  <!-- HERO: a 3D head on the left, who I am on the right -->
   <section class="hero" id="hero" aria-label="Introduction">
     <div class="wrap hero-grid">
       <figure class="head-wrap fade" style="--i:0">
-        <canvas id="head" tabindex="0" role="img" aria-label="A 3D head made of orange dots. Drag it, or focus it and use the arrow keys, to turn it."></canvas>
-        <figcaption class="hint">Drag to turn my head. Double-click to scatter it.</figcaption>
+        <canvas id="head" tabindex="0" role="img" aria-label="A 3D model of my head. Drag it, or focus it and use the arrow keys, to turn it."></canvas>
+        <figcaption class="hint">Drag to turn my head.</figcaption>
       </figure>
 
       <div class="hero-copy">
@@ -84,7 +84,7 @@
           </div>
         </div>
         <div class="stage">
-          <canvas id="game" aria-label="The game board: a queue of requests on the left, the router in the middle, and four servers on the right."></canvas>
+          <canvas id="game" aria-label="The game board: a queue of requests, the router in the middle, and four servers numbered 1 to 4."></canvas>
           <div class="overlay" id="overlay" aria-live="polite"></div>
         </div>
         <p class="keys">Click a server, or press <kbd>1</kbd> to <kbd>4</kbd>, to send the next request. <kbd>P</kbd> pauses. Autopilot plays the way a real router would.</p>
@@ -133,7 +133,7 @@
 </main>
 
 <footer>
-  <div class="wrap">© 2026 Abhishek Marrivaju. Written by hand in HTML, CSS and JavaScript, with no libraries.</div>
+  <div class="wrap">© 2026 Abhishek Marrivaju. HTML, CSS and JavaScript, with <a href="https://threejs.org">three.js</a> for the 3D. The head is based on the <a href="https://www.ir-ltd.net/">Infinite</a> head scan by Lee Perry-Smith (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>), reshaped and repainted.</div>
 </footer>
 
 <script type="module" src="js/main.js"></script>

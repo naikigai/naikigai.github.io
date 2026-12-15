@@ -1,13 +1,17 @@
 // main.js: wires everything together.
 //   1. renders the text sections (content.js)
-//   2. creates the dot head (head.js) and the router game (game.js)
+//   2. creates the 3D head (head3d.js) and the 3D router game (router3d.js).
+//      Without WebGL it falls back to the dot head (head.js) and the flat
+//      board (game.js), which only need a 2D canvas.
 //   3. runs one animation loop that only draws what is on screen
 //   4. hooks up the game's buttons, keys and overlay
 //   5. small extras: the Hyderabad clock and reveal-on-scroll
 
 import { render } from './content.js';
-import { createHead } from './head.js';
+import { createHead } from './head3d.js';
+import { createHead as createDotHead } from './head.js';
 import { createGame, LIVES } from './game.js';
+import { createRouter3D } from './router3d.js';
 
 const $ = id => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,8 +19,30 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 render();
 
 // ---------- The head and the game ----------
-const head = createHead($('head'), { reduced });
-const game = createGame($('game'), { onUpdate: showStats });
+// The head loads its model first, so until it's ready it draws nothing.
+let head = { frame() {} };
+const head3d = createHead($('head'), { reduced });
+head3d.ready.then(() => {
+  head = head3d;
+  $('head').classList.add('on');
+}).catch(e => {
+  // No WebGL, or the model didn't load: use the dot head on a fresh canvas
+  // (a canvas that already tried WebGL can't switch to 2D drawing).
+  console.warn('3D head unavailable, showing the dot head instead:', e.message);
+  const old = $('head'), fresh = old.cloneNode(false);
+  old.replaceWith(fresh);
+  fresh.setAttribute('aria-label', 'A head made of orange dots. Drag it, or focus it and use the arrow keys, to turn it.');
+  head = createDotHead(fresh, { reduced });
+  fresh.classList.add('on');
+});
+
+let game;
+try {
+  game = createRouter3D($('game'), { onUpdate: showStats, reduced });
+} catch (e) {
+  console.warn('3D router unavailable, showing the flat board instead:', e.message);
+  game = createGame($('game'), { onUpdate: showStats });
+}
 
 // ---------- One animation loop ----------
 // IntersectionObserver tells us which of the two is on screen, so we skip the

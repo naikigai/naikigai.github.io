@@ -52,6 +52,9 @@ nav a:hover{color:var(--nightink)}
 @media (min-width:900px){.hero-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
 .head-wrap{margin:0;display:grid;justify-items:center;gap:6px}
 #head{display:block;width:100%;height:min(78svh,700px);touch-action:pan-y;cursor:grab;border-radius:24px}
+#head{opacity:0;transition:opacity .9s ease;
+  -webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+#head.on{opacity:1}
 #head:active{cursor:grabbing}
 #head:focus-visible{outline-offset:-2px}
 .hint{font-size:14px;color:var(--nightmut)}
@@ -96,6 +99,19 @@ nav a:hover{color:var(--nightink)}
 .stage{position:relative;border:1px solid rgba(255,255,255,.09);border-radius:20px;overflow:hidden;
   background:radial-gradient(40% 60% at 35% 50%,rgba(255,90,31,.07),transparent 70%),#0e0f12}
 #game{display:block;width:100%;height:clamp(420px,52vw,560px);touch-action:manipulation}
+.lbls{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-size:13px}
+.lbl{position:absolute;left:0;top:0;line-height:1.3;white-space:nowrap;will-change:transform;color:var(--nightmut)}
+.lbl-mid{width:120px;margin-left:-60px;text-align:center}
+.lbl-next{width:60px;margin:-9px 0 0 -60px;text-align:right;color:var(--nightink)}
+.lbls.narrow .lbl-next{margin:-9px 0 0 -30px;text-align:center}
+.lbl-node{display:grid;margin-top:-30px;width:150px}
+.lbl-node b{font-size:16px;font-weight:600;color:var(--nightink);display:flex;gap:7px;align-items:center}
+.lbl-node b kbd{font-size:11px;padding:0 5px}
+.lbl-node.bad .st{color:#ff6b61}
+.lbl-node.hot b{color:#ff5a1f}
+.lbls.narrow .lbl-node{width:80px;margin:0 0 0 -40px;text-align:center;justify-items:center;font-size:11px}
+.lbls.narrow .lbl-node b{font-size:14px}
+.lbl-float{width:160px;margin-left:-80px;text-align:center;font-weight:600;font-size:14px}
 .overlay{position:absolute;inset:auto 0 0 0;display:grid;justify-items:center;gap:10px;padding:18px;text-align:center;
   background:linear-gradient(transparent,rgba(11,12,14,.92) 45%);pointer-events:none}
 .overlay[hidden]{display:none}
@@ -154,6 +170,8 @@ footer{padding:28px 0;font-size:14px;color:var(--mut)}
 @media (max-width:700px){
   .hero{padding-top:72px}
   #head{height:min(92vw,440px)}
+  #game{height:520px}
+  .overlay:not(.center){inset:0 0 auto 0;padding-top:12px}
   .stats{gap:10px 20px;padding:14px}
   .stats .btns{margin-left:0;width:100%}
   .stats .btns button{flex:1}
