@@ -150,8 +150,17 @@ Settings → Pages, choose "Deploy from a branch", pick `main` and `/ (root)`.
 
 This repo also holds your Jekyll blog (`_posts/`, `_layouts/`, `_config.yml`).
 Jekyll copies `index.html` as is because it has no front matter, so the new
-home page and the old posts live side by side. Posts keep their usual
-URLs, and `/archive/` still lists them. To drop the blog later, delete those
+home page and the old posts live side by side. Jekyll only publishes a
+post that starts with a front matter block, like this:
+
+    ---
+    layout: post
+    title: Distributed SQLite
+    tags: [databases]
+    ---
+
+The posts in `_posts/` don't have one yet, so add it to each post you want
+online. `/archive/` groups posts by `tags`. To drop the blog later, delete those
 Jekyll files; the home page doesn't depend on them.
 
 Pages on a private repo needs a paid GitHub plan, so on a free account the
