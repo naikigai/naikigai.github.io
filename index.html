@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Abhishek Marrivaju</title>
-<meta name="claude:search" content="A personal website for a backend engineer who works in Rust and distributed systems. The first screen is a 3D night scene of a request router: glowing requests flow from clients through a router to four upstream servers, and visitors can take servers down to watch retries and a circuit breaker reroute traffic. Below are work history, projects, a study notebook and an orange contact band. Built with three.js, with a flat 2D fallback.">
+<meta name="claude:search" content="A personal website for a backend engineer who works in Rust and distributed systems. The first screen shows a large 3D head made of glowing orange dots that visitors can drag to turn, beside the owner's name and a short description. Below it is a game called Be the router: visitors send queued requests to four servers with different costs and speeds while servers go down, and an autopilot shows how a real router would play. Then work history, projects, a study notebook and an orange contact band.">
 <meta name="description" content="Abhishek Marrivaju, backend engineer in Hyderabad. Rust and distributed systems.">
 <link rel="icon" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,8 +23,9 @@
 
 <header>
   <div class="wrap">
-    <a class="me" href="#hero"><canvas class="mini" id="avatarMini" width="28" height="28" aria-hidden="true"></canvas><b>Abhi</b></a>
+    <a class="me" href="#hero"><i></i><b>Abhi</b></a>
     <nav aria-label="Sections">
+      <a href="#play">Play</a>
       <a href="#work">Work</a>
       <a href="#projects">Projects</a>
       <a href="#notebook">Notebook</a>
@@ -34,47 +35,59 @@
 </header>
 
 <main>
-  <!-- HERO: the 3D router scene fills the band; text and controls sit on top -->
+  <!-- HERO: a 3D dot head on the left, who I am on the right -->
   <section class="hero" id="hero" aria-label="Introduction">
-    <canvas id="scene" aria-label="A live 3D router: requests flow from clients through a router to four upstream servers. Use the buttons below to change the strategy or take a server down."></canvas>
-    <div id="labels" aria-hidden="true"></div>
+    <div class="wrap hero-grid">
+      <figure class="head-wrap fade" style="--i:0">
+        <canvas id="head" tabindex="0" role="img" aria-label="A 3D head made of orange dots. Drag it, or focus it and use the arrow keys, to turn it."></canvas>
+        <figcaption class="hint">Drag to turn my head. Double-click to scatter it.</figcaption>
+      </figure>
 
-    <div class="wrap hero-copy">
-      <div class="who fade" style="--i:0">
-        <canvas class="avatar" id="avatar" width="80" height="80" role="img" aria-label="Dot-matrix portrait of Abhishek"></canvas>
-        <p class="where"><i></i>Backend engineer, Hyderabad</p>
+      <div class="hero-copy">
+        <p class="where fade" style="--i:1"><i></i>Backend engineer, Hyderabad</p>
+        <h1>
+          <span class="mask"><span style="--i:1">Abhishek</span></span><br>
+          <span class="mask"><span style="--i:2">Marrivaju</span></span>
+        </h1>
+        <p class="lead fade" style="--i:3">I write Rust and build distributed systems: the parts of a product that have to stay correct and fast when a lot of traffic hits them at once.</p>
+        <dl class="facts fade" style="--i:4">
+          <div><dt>Now</dt><dd>Building an open-source GPU cost router</dd></div>
+          <div><dt>Before</dt><dd>Payment routing on Hyperswitch at Juspay, AI search at ServiceNow</dd></div>
+          <div><dt>Studying</dt><dd>Tokio internals, formal verification, system design</dd></div>
+        </dl>
+        <p class="cta fade" style="--i:5">
+          <a class="btn" href="#play">Play the router game</a>
+          <a href="#work">See my work</a>
+        </p>
       </div>
-      <h1>
-        <span class="mask"><span style="--i:1">Abhishek</span></span><br>
-        <span class="mask"><span style="--i:2">Marrivaju</span></span>
-      </h1>
-      <p class="lead fade" style="--i:3">I write Rust and build distributed systems. I've worked on payment routing at Juspay and AI search at ServiceNow, and I'm now building an open-source GPU cost router.</p>
-      <p class="hint fade" style="--i:4">Behind this text is a live router. Click or tap a server on the right to take it down, and watch traffic reroute.</p>
     </div>
+  </section>
 
-    <div class="hud">
-      <div class="wrap">
-        <div class="glass fade" style="--i:5">
-          <div class="readout">
-            <div><span>Requests</span><b id="rTotal">0</b></div>
-            <div><span>Succeeded</span><b id="rOk">100%</b></div>
-            <div><span>Retried</span><b id="rRetry">0</b></div>
-            <div><span>Avg cost</span><b id="rCost">$0.00</b></div>
-            <div><span>Avg latency</span><b id="rLat">0 ms</b></div>
-          </div>
-          <div class="ctl">
-            <div class="grp" id="strat" role="group" aria-label="Routing strategy">
-              <button data-s="cheap" aria-pressed="true">Cheapest</button>
-              <button data-s="fast" aria-pressed="false">Fastest</button>
-              <button data-s="rr" aria-pressed="false">Round robin</button>
-            </div>
-            <div class="grp" id="nodeBtns" role="group" aria-label="Take a server up or down"></div>
-            <div class="grp">
-              <button id="play" aria-pressed="false">Pause</button>
-              <button id="reset">Reset</button>
-            </div>
+  <!-- PLAY: the router game -->
+  <section class="play" id="play" aria-label="Router game">
+    <div class="wrap">
+      <div class="play-head">
+        <h2 class="reveal">Be the router</h2>
+        <p class="lead reveal">Requests pile up in the queue. Send each one to a server before its ring runs out. Orange ones are urgent. Cheap servers earn you more, fast ones save you when time is short, and any server can go down.</p>
+      </div>
+
+      <div class="game reveal">
+        <div class="stats">
+          <div><span>Earned</span><b id="gMoney">$0</b></div>
+          <div><span>Served</span><b id="gServed">0</b></div>
+          <div><span>Error budget</span><b id="gLives" class="lives" aria-label="5 left"></b></div>
+          <div><span>Traffic</span><b id="gRate">0.7/s</b></div>
+          <div><span>Your best</span><b id="gBest">–</b></div>
+          <div class="btns">
+            <button id="gStart" class="primary">Start</button>
+            <button id="gAuto" aria-pressed="true">Autopilot</button>
           </div>
         </div>
+        <div class="stage">
+          <canvas id="game" aria-label="The game board: a queue of requests on the left, the router in the middle, and four servers on the right."></canvas>
+          <div class="overlay" id="overlay" aria-live="polite"></div>
+        </div>
+        <p class="keys">Click a server, or press <kbd>1</kbd> to <kbd>4</kbd>, to send the next request. <kbd>P</kbd> pauses. Autopilot plays the way a real router would.</p>
       </div>
     </div>
   </section>
@@ -120,11 +133,9 @@
 </main>
 
 <footer>
-  <div class="wrap">© 2026 Abhishek Marrivaju. Written by hand in HTML, CSS and JavaScript, with three.js for the 3D.</div>
+  <div class="wrap">© 2026 Abhishek Marrivaju. Written by hand in HTML, CSS and JavaScript, with no libraries.</div>
 </footer>
 
-<!-- three.js (pinned version) gives a global THREE. If it fails to load, main.js uses the 2D scene. -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -1,113 +1,116 @@
-// main.js — wires everything together:
+// main.js: wires everything together.
 //   1. renders the text sections (content.js)
-//   2. creates the router simulation (sim.js)
-//   3. picks the 3D scene, or the 2D fallback if WebGL isn't available
-//   4. runs one animation loop, and hooks up the buttons and the pointer
-//   5. small extras: the readout, the Hyderabad clock, reveal-on-scroll
+//   2. creates the dot head (head.js) and the router game (game.js)
+//   3. runs one animation loop that only draws what is on screen
+//   4. hooks up the game's buttons, keys and overlay
+//   5. small extras: the Hyderabad clock and reveal-on-scroll
 
 import { render } from './content.js';
-import { createSim } from './sim.js';
-import { create3D, hasWebGL } from './hero3d.js';
-import { create2D } from './hero2d.js';
-import { createAvatar } from './avatar.js';
+import { createHead } from './head.js';
+import { createGame, LIVES } from './game.js';
 
 const $ = id => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mobile = matchMedia('(max-width: 700px)').matches;
 
 render();
 
-// ---------- Simulation + renderer ----------
-const sim = createSim();
-const canvas = $('scene'), labels = $('labels'), hero = $('hero');
+// ---------- The head and the game ----------
+const head = createHead($('head'), { reduced });
+const game = createGame($('game'), { onUpdate: showStats });
 
-let view;
-if (window.THREE && hasWebGL()) {
-  try { view = create3D(canvas, labels, sim, { reduced, mobile }); }
-  catch (e) { console.warn('3D scene failed, using 2D', e); }
-}
-if (!view) {
-  // A canvas that has given out a WebGL context can't give a 2D one, so swap in a fresh canvas.
-  const fresh = canvas.cloneNode(false);
-  canvas.replaceWith(fresh);
-  labels.innerHTML = '';
-  view = create2D(fresh, labels, sim);
-}
-document.documentElement.dataset.scene = view.kind;
-const surface = document.getElementById('scene');
-view.resize();   // size it once now, so the first frame has real dimensions
+// ---------- One animation loop ----------
+// IntersectionObserver tells us which of the two is on screen, so we skip the
+// other one (saves battery, and the game doesn't run while you can't see it).
+const onScreen = { hero: true, play: false };
+const io = new IntersectionObserver(es => {
+  for (const e of es) onScreen[e.target.id] = e.isIntersecting;
+});
+io.observe($('hero'));
+io.observe($('play'));
 
-const ro = new ResizeObserver(() => { view.resize(); view.frame(0, performance.now()); });
-ro.observe(surface);
-
-// ---------- Animation loop ----------
-let paused = reduced, visible = true, raf = 0, last = 0;
-
+let last = 0;
 function loop(now) {
-  const dt = Math.min(64, now - (last || now));
+  const dt = Math.min(50, now - (last || now));   // cap dt so a background tab doesn't jump
   last = now;
-  if (!paused) sim.step(dt);
-  view.frame(dt, now);
-  raf = requestAnimationFrame(loop);
+  if (onScreen.hero) head.frame(now);
+  if (onScreen.play) {
+    // With reduced motion, the demo doesn't play by itself; it waits for Start.
+    const still = reduced && game.mode === 'demo';
+    game.frame(still ? 0 : dt, now);
+  }
+  requestAnimationFrame(loop);
 }
-function sync() {
-  cancelAnimationFrame(raf);
-  last = 0;
-  if (visible) raf = requestAnimationFrame(loop);
-}
-// Stop drawing when the hero is scrolled out of view, to save battery.
-const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; sync(); });
-io.observe(hero);
+requestAnimationFrame(loop);
 
-// ---------- Controls ----------
-const nodeBtns = $('nodeBtns');
-function renderNodeBtns() {
-  nodeBtns.innerHTML = sim.nodes.map((n, i) =>
-    `<button data-i="${i}" class="${n.up ? '' : 'down'}" aria-pressed="${!n.up}">${n.id} ${n.up ? 'up' : 'down'}</button>`).join('');
-}
-renderNodeBtns();
-const toggle = n => { sim.toggle(n); renderNodeBtns(); };
-nodeBtns.addEventListener('click', e => { const b = e.target.closest('button'); if (b) toggle(sim.nodes[+b.dataset.i]); });
+// ---------- Game controls ----------
+// The best score is kept in localStorage. Some browsers block it (private
+// mode, embedded pages), so every use is wrapped in try/catch.
+const store = {
+  get() { try { return Number(localStorage.getItem('router-best')) || 0; } catch { return 0; } },
+  set(v) { try { localStorage.setItem('router-best', String(v)); } catch {} },
+};
+let best = store.get();
+let lastMode = '';
 
-$('strat').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  sim.strategy = b.dataset.s;
-  $('strat').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+$('gStart').addEventListener('click', () => {
+  if (game.mode === 'play' || game.mode === 'paused') game.togglePause();
+  else game.start();
+});
+$('gAuto').addEventListener('click', () => game.setAuto(!game.info().auto));
+
+// Keys 1-4 send a request, P pauses. Only while the game is on screen and
+// being played, so the keys don't do anything surprising elsewhere.
+addEventListener('keydown', (e) => {
+  if (!onScreen.play || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest('input, textarea')) return;
+  if (game.mode === 'play' && e.key >= '1' && e.key <= '4') { e.preventDefault(); game.send(+e.key - 1); }
+  if (e.key === 'p' || e.key === 'P') game.togglePause();
 });
 
-const play = $('play');
-const setPaused = v => { paused = v; play.textContent = v ? 'Play' : 'Pause'; play.setAttribute('aria-pressed', v); };
-setPaused(paused);
-play.addEventListener('click', () => setPaused(!paused));
-$('reset').addEventListener('click', () => { sim.reset(); renderNodeBtns(); });
+const money = v => `${v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString('en-IN')}`;
 
-// Pointer: parallax, hover, and click to take an upstream down.
-hero.addEventListener('pointermove', e => {
-  const r = hero.getBoundingClientRect();
-  if (!reduced) view.setPointer(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1);
-  const n = view.pick(e.clientX, e.clientY);
-  view.setHover(n);
-  surface.style.cursor = n ? 'pointer' : '';
+function showStats(i) {
+  $('gMoney').textContent = money(i.money);
+  $('gServed').textContent = i.served.toLocaleString('en-IN');
+  $('gRate').textContent = `${i.rate.toFixed(1)}/s`;
+  $('gLives').innerHTML = Array.from({ length: LIVES }, (_, k) => `<i class="${k < i.lives ? '' : 'gone'}"></i>`).join('');
+  $('gLives').setAttribute('aria-label', `${Math.max(0, i.lives)} of ${LIVES} left`);
+  $('gAuto').setAttribute('aria-pressed', i.auto);
+  $('gStart').textContent = i.mode === 'play' ? 'Pause' : i.mode === 'paused' ? 'Resume' : i.mode === 'over' ? 'Play again' : 'Start';
+
+  // A finished round that you played yourself can set a new best.
+  if (i.mode === 'over' && lastMode !== 'over' && !i.assisted && i.money > best) { best = i.money; store.set(best); }
+  $('gBest').textContent = best ? money(best) : '–';
+  if (i.mode !== lastMode) { lastMode = i.mode; showOverlay(i); }
+}
+
+function showOverlay(i) {
+  const o = $('overlay');
+  o.className = 'overlay';
+  o.hidden = false;
+  if (i.mode === 'demo') {
+    o.innerHTML = `<p>${reduced ? 'Press Start to play.' : 'Autopilot is playing a demo.'} Press Start to take over: you route, and autopilot switches off.</p>`;
+  } else if (i.mode === 'paused') {
+    o.className = 'overlay center';
+    o.innerHTML = `<h3>Paused</h3><button type="button" data-act="pause">Resume</button>`;
+  } else if (i.mode === 'over') {
+    o.className = 'overlay center';
+    const note = i.assisted ? 'Autopilot helped this round, so it doesn\'t count toward your best.'
+      : i.money >= best && i.money > 0 ? 'That\'s your best yet.' : `Your best is ${money(best)}.`;
+    o.innerHTML = `<h3>Out of error budget</h3>
+      <p>You served ${i.served} requests and earned ${money(i.money)} in ${Math.round(i.t / 1000)} seconds. ${note}</p>
+      <button type="button" class="primary" data-act="start">Play again</button>`;
+  } else {
+    o.hidden = true;
+    o.innerHTML = '';
+  }
+}
+$('overlay').addEventListener('click', (e) => {
+  const act = e.target.closest('button')?.dataset.act;
+  if (act === 'start') game.start();
+  if (act === 'pause') game.togglePause();
 });
-hero.addEventListener('pointerleave', () => { view.setPointer(0, 0); view.setHover(null); });
-surface.addEventListener('click', e => { const n = view.pick(e.clientX, e.clientY); if (n) toggle(n); });
-
-// Scroll: the camera pulls back as the hero leaves the screen.
-addEventListener('scroll', () => {
-  const p = Math.min(1, Math.max(0, scrollY / hero.offsetHeight));
-  if (!reduced) view.setScroll(p);
-}, { passive: true });
-
-// ---------- Readout ----------
-setInterval(() => {
-  const s = sim.stats, done = s.ok + s.fail;
-  $('rTotal').textContent = done.toLocaleString('en-IN');
-  $('rOk').textContent = done ? `${(100 * s.ok / done).toFixed(1)}%` : '100%';
-  $('rRetry').textContent = s.retry.toLocaleString('en-IN');
-  $('rCost').textContent = `$${s.ok ? (s.cost / s.ok).toFixed(2) : '0.00'}`;
-  $('rLat').textContent = `${s.ok ? Math.round(s.lat / s.ok) : 0} ms`;
-}, 250);
+showStats(game.info());
 
 // ---------- Hyderabad clock ----------
 const fmt = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -121,11 +124,6 @@ const revealer = new IntersectionObserver(es => {
   for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); revealer.unobserve(e.target); }
 }, { rootMargin: '0px 0px -8% 0px' });
 document.querySelectorAll('.reveal').forEach(el => revealer.observe(el));
-
-// Dot-matrix portrait: animated in the hero, static in the header.
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-createAvatar(document.getElementById('avatar'), { animate: !reducedMotion });
-createAvatar(document.getElementById('avatarMini'), { animate: false });
 
 window.siteReady = true;
 document.documentElement.classList.add('ready');   // starts the headline animation
