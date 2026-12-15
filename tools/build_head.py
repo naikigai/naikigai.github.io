@@ -39,7 +39,11 @@ def normals(P):
 x0 = -0.07                                   # head's middle in x
 head = smooth(-1.5, -0.7, P0[:, 1])          # 1 on the head, 0 on shoulders
 jaw = smooth(2.0, 0.5, P0[:, 1]) * smooth(-1.2, -0.4, P0[:, 1]) * smooth(-0.3, 1.0, P0[:, 2])
-P[:, 0] = x0 + (P0[:, 0] - x0) * (1 - 0.05 * head - 0.11 * jaw)
+P[:, 0] = x0 + (P0[:, 0] - x0) * (1 - 0.06 * head - 0.15 * jaw)
+# a leaner jaw line: the soft part under the chin moves back toward the neck
+under = smooth(-1.05, -0.75, P0[:, 1]) * smooth(0.05, -0.35, P0[:, 1]) * smooth(0.1, 0.8, P0[:, 2]) * smooth(1.2, 0.6, np.abs(P0[:, 0] - x0))
+P[:, 2] -= 0.16 * under
+P[:, 1] += 0.06 * under
 
 # ---------- open the eyes ----------
 # The scan's eyes are closed. Each lid gets an almond-shaped dent pushed back
@@ -62,9 +66,9 @@ for cx, cy, inner in [(-0.80, 1.645, +1), (0.50, 1.645, -1)]:
     lashv = np.maximum(lashv, (edge * np.where(dy > 0, 1.0, 0.45) + 0.35 * crease) * (P0[:, 2] > 1.2))
     core = w > 0.5
     n = np.array([0.15 * np.sign(cx - x0), 0.05, 1.0]); n /= np.linalg.norm(n)
-    R = 0.28                                    # eyeball, a bit under 4/5 of the eye's width
-    lid = np.array([x0 + (cx - x0) * (1 - 0.05), cy, P0[core, 2].max()])
-    centre = lid - n * (R + 0.13)
+    R = 0.25                                    # eyeball, a bit under 4/5 of the eye's width
+    lid = np.array([x0 + (cx - x0) * (1 - 0.06) - 0.04 * np.sign(cx - x0), cy, P0[core, 2].max()])
+    centre = lid - n * (R + 0.13) + np.array([0, 0.02, 0])
     P[sel] -= n * (0.4 * np.sqrt(w[sel]))[:, None]
     eyes.append({'c': centre.tolist(), 'r': R, 'n': n.tolist()})
 
@@ -81,21 +85,24 @@ zc = 0.25
 th = np.arctan2(P0[:, 0] - x0, P0[:, 2] - zc)           # 0 = front, +-pi = back
 at = np.abs(th)
 # hairline height around the head: forehead, temples, sideburns, over the ear, back
-hl = np.interp(at, [0, 0.5, 0.9, 1.12, 1.28, 1.5, 1.85, 2.2, np.pi], [2.6, 2.6, 2.5, 2.1, 1.75, 2.05, 2.0, 1.3, 0.8])
-# a jagged edge at the front, so the fringe ends in uneven points
-hl = hl - smooth(1.2, 0.3, at) * (0.05 * np.sin(P0[:, 0] * 6.0) + 0.08)
+HL_AT = [0, 0.5, 0.9, 1.12, 1.28, 1.5, 1.85, 2.2, np.pi]
+HL_Y = [2.72, 2.7, 2.55, 2.2, 1.85, 2.15, 2.0, 1.3, 0.8]
+hl = np.interp(at, HL_AT, HL_Y)
+# the hairline sits a little lower across the forehead
+hl = hl - smooth(1.2, 0.3, at) * 0.08
 def hair_amount(P0):
-    return smooth(hl - 0.08, hl + 0.32, P0[:, 1]) * smooth(-0.8, -0.2, P0[:, 1])
+    return smooth(hl - 0.06, hl + 0.2, P0[:, 1]) * smooth(-0.8, -0.2, P0[:, 1])
 hair = hair_amount(P0)
 # thickness: big on top and the fringe, thin on the sides and back
-thick = np.interp(at, [0, 0.8, 1.25, 1.6, 2.0, np.pi], [0.44, 0.42, 0.24, 0.3, 0.3, 0.3])
-thick = thick * (0.7 + 0.3 * smooth(2.0, 3.4, P0[:, 1])) + 0.1 * smooth(3.0, 3.95, P0[:, 1])
-hairT = hair * thick
+thick = np.interp(at, [0, 0.8, 1.25, 1.6, 2.0, np.pi], [0.46, 0.42, 0.32, 0.28, 0.26, 0.26])
+thick = thick * (0.7 + 0.3 * smooth(2.0, 3.4, P0[:, 1])) + 0.16 * smooth(3.0, 3.95, P0[:, 1])
+# On the sides and back the hair gets thinner toward its lower edge, so it
+# lies close to the head there instead of ending in a ledge.
+edge = 1 - smooth(0.6, 1.1, at) * (1 - (0.25 + 0.75 * smooth(hl, hl + 0.7, P0[:, 1])))
+hairT = hair * thick * edge
 neckline = np.interp(at, [0, 0.7, 1.6, np.pi], [-1.95, -1.75, -1.55, -1.25])
 shirt = smooth(neckline + 0.03, neckline - 0.03, P0[:, 1])
 rib = smooth(neckline + 0.03, neckline - 0.03, P0[:, 1]) * smooth(neckline - 0.32, neckline - 0.2, P0[:, 1])
-# the T-shirt stands a little off the skin, which gives the neckline an edge
-P += normals(P0) * (0.07 * shirt)[:, None]
 N = normals(P)
 
 # ---------- rasterise vertex data into texture space ----------
@@ -109,7 +116,21 @@ for _ in range(12):
     for ax, sh in [(0, 1), (0, -1), (1, 1), (1, -1)]:
         R_ = np.roll(M, sh, axis=ax); m = np.isnan(M[..., 0]) & ~np.isnan(R_[..., 0]); M[m] = R_[m]
 M = np.nan_to_num(M)
-mHair, mShirt, mRib, mLash = M[..., 3], M[..., 4], M[..., 5], M[..., 6]
+mLash = M[..., 6]
+# Hair on the scalp: only where both the mesh's points (which decide where
+# strands grow) and the exact hairline per texel agree, so it has no spikes.
+X0, Y0, Z0 = M[..., 0], M[..., 1], M[..., 2]
+at0 = np.abs(np.arctan2(X0 - x0, Z0 - zc))
+hl0 = np.interp(at0, HL_AT, HL_Y) - smooth(1.2, 0.3, at0) * 0.08
+mHair = np.minimum(M[..., 3], smooth(hl0 - 0.06, hl0 + 0.2, Y0) * smooth(-0.8, -0.2, Y0))
+# The T-shirt's edge worked out per texel from its 3D position (the
+# mesh's points are too far apart to give a clean edge).
+X, Y, Z = M[..., 0], M[..., 1], M[..., 2]
+atT = np.abs(np.arctan2(X - x0, Z - zc))
+nlT = np.interp(atT, [0, 0.7, 1.6, np.pi], [-1.95, -1.75, -1.55, -1.25])
+mShirt = smooth(nlT + 0.015, nlT - 0.015, Y)
+mRib = mShirt * smooth(nlT - 0.2, nlT - 0.14, Y)
+mContact = smooth(nlT + 0.14, nlT, Y) * (1 - mShirt)     # a soft shadow on the skin just above the collar
 
 lee = np.asarray(Image.open(os.path.join(mesh.SCAN, 'Map-COL.jpg')).convert('RGB')).astype(float) / 255
 yy, xx = np.mgrid[0:S, 0:S]
@@ -117,7 +138,7 @@ yy, xx = np.mgrid[0:S, 0:S]
 # skin colour transfer: keep the scan's pores, redness and lips, shift the tone
 faceBox = (np.abs(xx - 512) < 120) & (yy > 330) & (yy < 520)
 leeMean = lee[faceBox].mean(0)
-target = np.array([0.56, 0.38, 0.28])         # warm medium-brown skin
+target = np.array([0.56, 0.44, 0.32])         # medium-brown skin, matched to the photo (see README)
 skin = lee * (target / leeMean)
 # soften the scan's grey stubble: blend toward a blurred copy around the jaw
 blur = np.asarray(Image.fromarray((np.clip(skin, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6))).astype(float) / 255
@@ -137,12 +158,12 @@ def blob(cx, cy, rx, ry, rot=0.0):
 brow = np.zeros((S, S))
 for cx, dirn in [(447, -1), (582, 1)]:
     for t in np.linspace(0, 1, 24):     # a fat stroke from the inner end outward, arching
-        px = cx - dirn * 52 + dirn * 118 * t
+        px = cx - dirn * 52 + dirn * 108 * t
         py = 266 - 10 * np.sin(np.pi * min(1, t * 1.25)) + 8 * t
-        brow = np.maximum(brow, blob(px, py, 19, 13 - 5 * t))
+        brow = np.maximum(brow, blob(px, py, 17, 10.5 - 4 * t))
 brow = np.maximum(brow, 0.55 * blob(514, 268, 20, 6))           # the faint bridge between them
 strands = noise(2, 3) * 0.6 + noise(5, 4) * 0.4
-brow = np.clip(brow * 1.4, 0, 1) ** 0.9 * (0.5 + 0.5 * strands)
+brow = np.clip(brow * 1.2, 0, 1) ** 0.9 * (0.5 + 0.5 * strands)
 # thin moustache and a little hair on the chin
 moust = blob(512, 452, 62, 9, 0) * (0.5 + 0.5 * noise(2, 5))
 chin = blob(512, 600, 40, 26) * (0.25 + 0.4 * noise(2, 6))
@@ -156,12 +177,14 @@ lash = np.clip(mLash, 0, 1)
 skin = skin * (1 - 0.85 * lash[..., None]) + dark * 0.85 * lash[..., None]
 
 # hair colour on the scalp under the hair shell
-hairCol = np.array([0.035, 0.028, 0.025]) * (0.8 + 0.4 * noise(3, 8))[..., None]
-skin = skin * (1 - mHair[..., None]) + hairCol * mHair[..., None]
+hairCol = np.array([0.05, 0.038, 0.032]) * (0.8 + 0.4 * noise(3, 8))[..., None]
+paint = smooth(0.35, 0.95, mHair) * 0.9           # soft at the hairline, like short new hair
+skin = skin * (1 - paint[..., None]) + hairCol * paint[..., None]
 # T-shirt: dark slate cotton
 knit = 0.94 + 0.06 * noise(2, 9)
-shirtCol = np.array([0.16, 0.18, 0.22]) * (knit * (1 - 0.18 * mRib))[..., None]
+shirtCol = np.array([0.16, 0.18, 0.22]) * (knit * (1 - 0.25 * mRib))[..., None]
 skin = skin * (1 - mShirt[..., None]) + shirtCol * mShirt[..., None]
+skin = skin * (1 - 0.35 * mContact[..., None])
 
 Image.fromarray((np.clip(skin, 0, 1) ** 1 * 255).astype(np.uint8)).save(os.path.join(OUT, 'skin.jpg'), quality=88)
 rough = 0.5 + 0.2 * mHair + 0.42 * mShirt

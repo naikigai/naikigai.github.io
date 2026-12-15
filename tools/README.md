@@ -45,14 +45,19 @@ It writes `head.json`, `skin.jpg`, `rough.jpg` and `normal.jpg` into
 - **Loads the mesh** (`mesh.py` reads the .glb: positions, normals, texture
   coordinates, triangles).
 - **Slims the face**: pulls each point toward the middle a little, more on
-  the jaw.
+  the jaw, and moves the soft part under the chin back toward the neck.
 - **Opens the eyes**: the scan has them closed. For each eye it picks the
   points inside an almond shape (in 3D, seen from the front) and pushes them
   back into the head; an eyeball is placed behind, so it shows through.
 - **Marks regions** per point: where the hair grows (a hairline height that
-  changes around the head), how thick it is, where the T-shirt is.
-- **Paints a new skin texture**: shifts the scan's skin colour to a warmer,
-  darker tone while keeping its pores, softens the stubble, adds thick brows,
+  changes around the head: `HL_AT` are angles around the head, `HL_Y` the
+  heights), how thick the hair is (thinner toward its lower edge on the
+  sides, so it lies close to the head), where the T-shirt is. The shirt's
+  edge and the hair painted on the scalp are worked out per pixel of the
+  texture, not per point, so their edges are clean.
+- **Paints a new skin texture**: shifts the scan's skin colour to my skin
+  tone (the `target` colour was picked from my photo's cheeks) while keeping
+  its pores, softens the stubble, adds thick brows,
   a thin moustache, lash lines, dark hair colour on the scalp and the shirt.
   "Rasterising" means: for every pixel of the texture, find which triangle
   covers it in texture space and blend that triangle's corner values.

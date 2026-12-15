@@ -37,7 +37,8 @@ Then open http://localhost:8000.
 
 The head is a real 3D scan of a person (the "Infinite" head by Lee
 Perry-Smith, CC BY 3.0), reshaped and repainted toward my photo: slimmer
-face, open dark eyes, thick brows, short dark hair, a T-shirt.
+face, my skin tone (matched to my photo), open dark eyes, thick brows,
+thick dark hair, a T-shirt.
 `tools/README.md` explains how those files were made. In the browser:
 
 - **Loading:** `head.json` is decoded into arrays: positions, normals (which
@@ -48,14 +49,25 @@ face, open dark eyes, thick brows, short dark hair, a T-shirt.
 - **Lights:** a warm key light from the front right that casts shadows, an
   orange rim light from behind (the site's colour), a cool one on the other
   side, and a soft "room" reflection so the skin isn't flat.
-- **Hair:** seven layers of the scalp, each pushed a bit further out. A
-  strand texture cuts holes in them, more in the outer layers, so the hair
-  looks soft and uneven instead of like a helmet. (Games draw fur this way.)
+- **Hair:** about 28,000 separate strands (14,000 on a phone), grown in
+  JavaScript when the page loads. Each one starts at a random spot on the
+  scalp, is combed a set way (down over the forehead, forward on top, down
+  and back on the sides), sags a little, and is kept inside the hair's
+  volume so together they form a haircut, not a fuzzy ball. Over the
+  forehead they end at an uneven line, so the fringe falls in pointed
+  locks. Each strand is a thin ribbon that always faces the camera, lit with
+  the classic hair model (Kajiya-Kay): hair catches light in a band across
+  its length, not in a round spot like skin. A dark layer under the strands
+  hides the scalp.
 - **Eyes:** two spheres with a painted iris, inside a group that turns with
   the head; each frame they `lookAt` a point toward your pointer.
 - **Turning:** dragging changes a target yaw/pitch; the real values follow
-  it like a spring. Each point turns by a weight: 1 on the head, 0 on the
-  shoulders, in between on the neck, so only the neck twists.
+  it like a spring. The head turns around a point in the middle of the neck
+  (not the middle of the face), and the shoulders take 30% of the turn, the
+  way people really turn. On the neck each point turns by a weight between
+  0 and 1, so the neck twists smoothly with no bulge.
+- **`pose(yaw, pitch)`:** jumps straight to a pose. The tests use it, and a
+  later effect (a sneeze) can too.
 
 If WebGL is missing or the model can't load, `main.js` swaps in the dot head
 from `js/head.js`, which only needs a 2D canvas.
