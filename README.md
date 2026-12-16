@@ -36,9 +36,9 @@ Then open http://localhost:8000.
 ### 1. The head (`js/head3d.js`)
 
 The head is a real 3D scan of a person (the "Infinite" head by Lee
-Perry-Smith, CC BY 3.0), reshaped and repainted toward my photo: slimmer
-face, my skin tone (matched to my photo), open dark eyes, thick brows,
-thick dark hair, a T-shirt.
+Perry-Smith, CC BY 3.0), reshaped toward my photo (slimmer face and jaw,
+open dark eyes) with the front of the face painted from my photo: my
+skin, brows and moustache. Thick dark hair and a T-shirt are added.
 `tools/README.md` explains how those files were made. In the browser:
 
 - **Loading:** `head.json` is decoded into arrays: positions, normals (which
@@ -46,16 +46,16 @@ thick dark hair, a T-shirt.
 - **Skin:** `MeshPhysicalMaterial` with three textures: colour (`skin.jpg`),
   a normal map that fakes small bumps like pores (`normal.jpg`), and how
   shiny each spot is (`rough.jpg`).
-- **Lights:** a warm key light from the front right that casts shadows, an
+- **Lights:** a soft key light from the front that casts shadows, an
   orange rim light from behind (the site's colour), a cool one on the other
   side, and a soft "room" reflection so the skin isn't flat.
 - **Hair:** about 28,000 separate strands (14,000 on a phone), grown in
   JavaScript when the page loads. Each one starts at a random spot on the
-  scalp, is combed a set way (down over the forehead, forward on top, down
-  and back on the sides), sags a little, and is kept inside the hair's
-  volume so together they form a haircut, not a fuzzy ball. Over the
-  forehead they end at an uneven line, so the fringe falls in pointed
-  locks. Each strand is a thin ribbon that always faces the camera, lit with
+  scalp, is combed a set way (up and back from the forehead, back on top,
+  down and back on the sides), sags a little, and is kept inside the hair's
+  volume so together they form a haircut, not a fuzzy ball. Strands near
+  the hairline are shorter and thinner, so the edge looks like real hair
+  growing in, and the forehead shows. Each strand is a thin ribbon that always faces the camera, lit with
   the classic hair model (Kajiya-Kay): hair catches light in a band across
   its length, not in a round spot like skin. A dark layer under the strands
   hides the scalp.

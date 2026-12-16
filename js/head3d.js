@@ -135,7 +135,7 @@ function growStrands(h, count) {
   const P = STEPS + 1;                     // points per strand
   const out = {
     pos: new Float32Array(count * P * 3), dir: new Float32Array(count * P * 3),
-    nor: new Float32Array(count * 3), seed: new Float32Array(count), depth: new Float32Array(count), last: new Float32Array(count).fill(STEPS), n: 0,
+    nor: new Float32Array(count * 3), seed: new Float32Array(count), thin: new Float32Array(count), depth: new Float32Array(count), last: new Float32Array(count).fill(STEPS), n: 0,
   };
   const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; a[0] /= l; a[1] /= l; a[2] /= l; return a; };
 
@@ -161,10 +161,12 @@ function growStrands(h, count) {
     // Which way the hair is combed here, before it's flattened onto the
     // scalp: forward and to the right on top, down and back on the sides.
     const front = smooth(0.4, 0.85, n[2]);                          // the part over the forehead
-    const flow = [0, 1, 2].map(k => [0.3 * top, -0.75 * (1 - top), 0.9 * top - 0.7 * (1 - top)][k] * (1 - front) + [0.3, -1, 0.1][k] * front);
+    // Which way the hair is combed here, before it's flattened onto the
+    // scalp: up and back from the forehead (so it stands up in front, like
+    // in my photo), back on top, down and back on the sides.
+    const flow = [0, 1, 2].map(k => [0.15 * top, -0.75 * (1 - top), -0.5 * top - 0.7 * (1 - top)][k] * (1 - front) + [0.1, 1, -0.35][k] * front);
     // Neighbouring strands turn together (locks); each one also a little alone.
     const lock = noise3(p[0] * 2.6 + 7, p[1] * 2.6, p[2] * 2.6) - 0.5;
-    const lock2 = noise3(p[0] * 2.6 - 3, p[1] * 2.6 + 5, p[2] * 2.6) - 0.5;
     // flatten the flow onto the scalp: t = flow minus its part along the normal
     const d0 = flow[0] * n[0] + flow[1] * n[1] + flow[2] * n[2];
     let t = norm([flow[0] - n[0] * d0, flow[1] - n[1] * d0, flow[2] - n[2] * d0]);
@@ -178,32 +180,23 @@ function growStrands(h, count) {
     // strand may rise above the volume's outer edge, which is what gives the
     // hairstyle a clean shape instead of a fuzzy ball.
     const layer = 0.55 + 0.45 * rand();
-    const lift = 0.2 + 0.25 * top;                                   // radians off the scalp at the root
+    // at the hairline the hair is thin, so it lies flat there and only rises further back
+    const lift = (0.2 + 0.25 * top + 0.45 * front) * (0.25 + 0.75 * smooth(0.05, 0.25, hv));                                   // radians off the scalp at the root
     const len = (0.38 + 0.72 * top) * (0.8 + 0.4 * rand()) * (0.45 + 0.55 * density);
-    // Over the forehead the fringe ends above the brows. Each lock ends at
-    // its own height, so the edge is uneven, not cut straight.
-    const tuft = noise3(p[0] * 7 + 1, p[1] * 7, p[2] * 7);           // small locks, so the edge is pointed
-    // A triangle wave across the forehead makes pointed locks; noise moves them.
-    const wv = p[0] * 2.3 + 0.8 * lock2 + 0.3;
-    const clump = Math.abs(wv - Math.floor(wv) - 0.5) * 2;           // 0 at a lock's tip, 1 between locks
-    const floor = 0.6 + 0.3 * clump + 0.12 * tuft + 0.04 * rand() + 0.08 * (p[0] + 1) * 0.5 - 0.5 * smooth(0.75, 1.25, Math.abs(p[0]));   // the temples hang lower
     const step = len / STEPS;
-    const gravity = 0.6 + 0.4 * (1 - top);
+    const gravity = (0.6 + 0.4 * (1 - top)) * (1 - 0.6 * front);
     const wave = 0.25 + 0.25 * rand(), phase = lock * 10 + rand() * 1.2;
 
     const dir = norm([0, 1, 2].map(k => t[k] * Math.cos(lift) + n[k] * Math.sin(lift)));
     // start just under the dark under-layer
     const q = [0, 1, 2].map(k => p[k] + n[k] * hv * 0.3);
     const base = out.n * P * 3;
-    let ended = false;          // once a strand has ended, its last points sit on its tip
     for (let k = 0; k < P; k++) {
       out.pos[base + k * 3] = q[0]; out.pos[base + k * 3 + 1] = q[1]; out.pos[base + k * 3 + 2] = q[2];
-      if (ended) continue;
       // next direction: pulled down, and swung side to side for the wave
       const sw = Math.sin(phase + k * 1.3) * wave * 0.45;
       dir[0] += bx[0] * sw; dir[1] += bx[1] * sw - gravity * step; dir[2] += bx[2] * sw;
       norm(dir);
-      if (q[2] > 0.2 && q[1] + dir[1] * step < floor) { ended = true; out.last[out.n] = k; continue; }
       q[0] += dir[0] * step; q[1] += dir[1] * step; q[2] += dir[2] * step;
       // Keep the strand inside its band of the volume: push it up if it
       // dipped under its layer, down if it rose past the outer edge, and
@@ -212,7 +205,9 @@ function growStrands(h, count) {
       if (!pr.ok) continue;
 
       const lo = pr.t * layer + 0.015, hi = pr.t * 1.02 + 0.03;
-      const fix = pr.h < lo ? lo - pr.h : pr.h > hi ? hi - pr.h : 0;
+      // (rising is eased, half way each step, so a strand climbs smoothly
+      // from the hairline instead of jumping straight out toward the viewer)
+      const fix = pr.h < lo ? (lo - pr.h) * 0.5 : pr.h > hi ? hi - pr.h : 0;
       if (fix) {
         q[0] += pr.n[0] * fix; q[1] += pr.n[1] * fix; q[2] += pr.n[2] * fix;
         const dn = dir[0] * pr.n[0] + dir[1] * pr.n[1] + dir[2] * pr.n[2];
@@ -227,6 +222,7 @@ function growStrands(h, count) {
     }
     out.nor[out.n * 3] = n[0]; out.nor[out.n * 3 + 1] = n[1]; out.nor[out.n * 3 + 2] = n[2];
     out.seed[out.n] = rand();
+    out.thin[out.n] = 0.35 + 0.65 * smooth(0.04, 0.3, hv);        // finer hair at the hairline, so its edge is soft
     out.depth[out.n] = (1 - (layer - 0.55) / 0.45) * density;   // edge strands are on the outside
     out.n++;
   }
@@ -241,11 +237,11 @@ function growStrands(h, count) {
 function strandMesh(s, lights) {
   const P = STEPS + 1, V = s.n * P * 2;
   const pos = new Float32Array(V * 3), dir = new Float32Array(V * 3), rootN = new Float32Array(V * 3);
-  const side = new Float32Array(V), along = new Float32Array(V), seed = new Float32Array(V), depth = new Float32Array(V);
+  const side = new Float32Array(V), along = new Float32Array(V), seed = new Float32Array(V), depth = new Float32Array(V), thin = new Float32Array(V);
   for (let i = 0; i < s.n; i++) for (let k = 0; k < P; k++) for (let e = 0; e < 2; e++) {
     const vi = (i * P + k) * 2 + e, src = (i * P + k) * 3;
     for (let c = 0; c < 3; c++) { pos[vi * 3 + c] = s.pos[src + c]; dir[vi * 3 + c] = s.dir[src + c]; rootN[vi * 3 + c] = s.nor[i * 3 + c]; }
-    side[vi] = e ? 1 : -1; along[vi] = Math.min(1, k / Math.max(1, s.last[i])); seed[vi] = s.seed[i]; depth[vi] = s.depth[i];
+    side[vi] = e ? 1 : -1; along[vi] = Math.min(1, k / Math.max(1, s.last[i])); seed[vi] = s.seed[i]; depth[vi] = s.depth[i]; thin[vi] = s.thin[i];
   }
   const index = new Uint32Array(s.n * STEPS * 6);
   let j = 0;
@@ -262,6 +258,7 @@ function strandMesh(s, lights) {
   geo.setAttribute('along', new THREE.BufferAttribute(along, 1));
   geo.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
   geo.setAttribute('depth', new THREE.BufferAttribute(depth, 1));
+  geo.setAttribute('thin', new THREE.BufferAttribute(thin, 1));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
 
   const uniforms = { width: { value: 0.016 } };
@@ -275,7 +272,7 @@ function strandMesh(s, lights) {
     side: THREE.DoubleSide,
     vertexShader: /* glsl */`
       attribute vec3 strandDir; attribute vec3 rootN;
-      attribute float side; attribute float along; attribute float seed; attribute float depth;
+      attribute float side; attribute float along; attribute float seed; attribute float depth; attribute float thin;
       uniform float width;
       varying vec3 vT; varying vec3 vN; varying vec3 vPos; varying float vAlong; varying float vSeed; varying float vSide; varying float vDepth;
       void main() {
@@ -284,7 +281,7 @@ function strandMesh(s, lights) {
         vec3 V = normalize(cameraPosition - wp.xyz);
         vec3 S = normalize(cross(T, V));
         // thick at the root, a fine point at the tip
-        wp.xyz += S * side * width * (1.0 - 0.8 * along) * (0.6 + 0.8 * seed);
+        wp.xyz += S * side * width * thin * (1.0 - 0.8 * along) * (0.6 + 0.8 * seed);
         vT = T; vN = normalize(mat3(modelMatrix) * rootN); vPos = wp.xyz;
         vAlong = along; vSeed = seed; vSide = side; vDepth = depth;
         gl_Position = projectionMatrix * viewMatrix * wp;
@@ -303,7 +300,7 @@ function strandMesh(s, lights) {
         float back = pow(max(0.0, dot(V, -L)), 6.0);                   // glow when the light is behind
         // lights from behind only reach the outline of the hair
         C *= mix(1.0, pow(1.0 - abs(dot(N, V)), 1.5), edgeOnly);
-        return C * (base * wrap * 0.32 + vec3(0.035) * spec1 * wrap + base * 0.8 * spec2 * wrap + base * 0.8 * back);
+        return C * (base * wrap * 0.32 + vec3(0.022) * spec1 * wrap + base * 0.8 * spec2 * wrap + base * 0.8 * back);
       }
       void main() {
         T = normalize(vT); N = normalize(vN); V = normalize(cameraPosition - vPos);
@@ -330,7 +327,7 @@ function eyeTexture() {
   c.width = 512; c.height = 256;
   const g = c.getContext('2d');
   const sclera = g.createLinearGradient(0, 0, 0, 256);
-  sclera.addColorStop(0, '#4a3a32'); sclera.addColorStop(0.42, '#b3a395'); sclera.addColorStop(1, '#a29283');
+  sclera.addColorStop(0, '#3a2c26'); sclera.addColorStop(0.42, '#9c8b7e'); sclera.addColorStop(1, '#8c7b6f');
   g.fillStyle = sclera; g.fillRect(0, 0, 512, 256);
   const cx = 128, cy = 128, r = 48;
   // the white gets darker away from the iris, so the corners aren't bright
@@ -357,7 +354,7 @@ export function createHead(canvas, { reduced = false } = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -372,8 +369,8 @@ export function createHead(canvas, { reduced = false } = {}) {
   scene.environmentIntensity = 0.28;
 
   // ---------- Lights ----------
-  const key = new THREE.DirectionalLight(0xfff0e4, 2.6);
-  key.position.set(4, 5, 8);
+  const key = new THREE.DirectionalLight(0xfff0e4, 1.0);
+  key.position.set(1.2, 1.2, 9);      // mostly from the front, so the face is evenly lit like in a photo
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -6, near: 1, far: 30 });
@@ -386,7 +383,7 @@ export function createHead(canvas, { reduced = false } = {}) {
   rim.shadow.bias = -0.0005; rim.shadow.normalBias = 0.02;
   const back = new THREE.DirectionalLight(0xc8d4ff, 0.7);     // a cool edge on the other side
   back.position.set(6, 1, -5);
-  const fill = new THREE.HemisphereLight(0x9aa0b0, 0x24160e, 0.55);
+  const fill = new THREE.HemisphereLight(0x9c948c, 0x5a4030, 1.7);   // soft light from all round
   scene.add(key, rim, back, fill);
 
   // The figure, in three nested parts so each can turn on its own:
@@ -469,7 +466,7 @@ export function createHead(canvas, { reduced = false } = {}) {
     headParts.add(strandMesh(growStrands(h, narrow ? 14000 : 28000), [key, rim, back]));
 
     // The eyes: they ride on the head and look toward the pointer.
-    const eyeMat = new THREE.MeshPhysicalMaterial({ map: eyeTexture(), roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.08 });
+    const eyeMat = new THREE.MeshPhysicalMaterial({ map: eyeTexture(), roughness: 0.3, clearcoat: 0.35, clearcoatRoughness: 0.12 });
     for (const e of h.meta.eyes) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(e.r, 40, 28), eyeMat);
       m.position.set(e.c[0], e.c[1], e.c[2]);

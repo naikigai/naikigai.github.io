@@ -1,8 +1,8 @@
 # Builds the head assets for the site from the Lee Perry-Smith scan
 # (CC BY 3.0, Infinite-Realities / Lee Perry-Smith, via the three.js examples).
-#   - slims the face a little and opens the eyes (the scan has them closed)
-#   - works out where hair, brows, moustache and the T-shirt go
-#   - paints a new skin texture toward a darker, younger skin tone
+#   - slims the face and jaw and opens the eyes (the scan has them closed)
+#   - works out where the hair and the T-shirt go
+#   - paints the front of the face from my photo (PHOTO), the rest in a matching even skin tone
 #   - writes head.json (geometry, as base64 of a small binary file), skin.jpg, rough.jpg and normal.jpg
 #
 # Run from this folder: SCAN_DIR=scan OUT_DIR=../assets python3 build_head.py
@@ -39,7 +39,9 @@ def normals(P):
 x0 = -0.07                                   # head's middle in x
 head = smooth(-1.5, -0.7, P0[:, 1])          # 1 on the head, 0 on shoulders
 jaw = smooth(2.0, 0.5, P0[:, 1]) * smooth(-1.2, -0.4, P0[:, 1]) * smooth(-0.3, 1.0, P0[:, 2])
-P[:, 0] = x0 + (P0[:, 0] - x0) * (1 - 0.06 * head - 0.15 * jaw)
+# my face is narrower below the cheekbones than the scan's, with a slimmer jaw and chin
+lower = smooth(1.8, 0.6, P0[:, 1]) * smooth(-1.1, -0.3, P0[:, 1])
+P[:, 0] = x0 + (P0[:, 0] - x0) * (1 - 0.06 * head - 0.15 * jaw) * (1 - 0.10 * lower)
 # a leaner jaw line: the soft part under the chin moves back toward the neck
 under = smooth(-1.05, -0.75, P0[:, 1]) * smooth(0.05, -0.35, P0[:, 1]) * smooth(0.1, 0.8, P0[:, 2]) * smooth(1.2, 0.6, np.abs(P0[:, 0] - x0))
 P[:, 2] -= 0.16 * under
@@ -56,7 +58,7 @@ for cx, cy, inner in [(-0.80, 1.645, +1), (0.50, 1.645, -1)]:
     dx = (P0[:, 0] - cx) / hw
     dy = P0[:, 1] - cy
     # upper lid arches higher than the lower one; inner corner a touch lower
-    lim = np.where(dy > 0, 0.10, 0.062) * np.sqrt(np.clip(1 - dx ** 2, 0, 1)) * (1 + 0.12 * dx * inner)
+    lim = np.where(dy > 0, 0.088, 0.055) * np.sqrt(np.clip(1 - dx ** 2, 0, 1)) * (1 + 0.12 * dx * inner)
     r = np.where(lim > 0, np.abs(dy) / np.maximum(lim, 1e-6), 9)
     w = np.clip(1 - np.maximum(np.abs(dx) ** 1.5, r), 0, 1) * (P0[:, 2] > 1.2)
     sel = w > 0
@@ -85,20 +87,18 @@ zc = 0.25
 th = np.arctan2(P0[:, 0] - x0, P0[:, 2] - zc)           # 0 = front, +-pi = back
 at = np.abs(th)
 # hairline height around the head: forehead, temples, sideburns, over the ear, back
-HL_AT = [0, 0.5, 0.9, 1.12, 1.28, 1.5, 1.85, 2.2, np.pi]
-HL_Y = [2.72, 2.7, 2.55, 2.2, 1.85, 2.15, 2.0, 1.3, 0.8]
+HL_AT = [0, 0.32, 0.56, 0.9, 1.12, 1.28, 1.5, 1.85, 2.2, np.pi]
+HL_Y = [2.75, 2.62, 2.45, 2.05, 1.85, 1.75, 2.15, 2.0, 1.3, 0.8]   # an arch over the forehead, as in my photo
 hl = np.interp(at, HL_AT, HL_Y)
-# the hairline sits a little lower across the forehead
-hl = hl - smooth(1.2, 0.3, at) * 0.08
 def hair_amount(P0):
     return smooth(hl - 0.06, hl + 0.2, P0[:, 1]) * smooth(-0.8, -0.2, P0[:, 1])
 hair = hair_amount(P0)
 # thickness: big on top and the fringe, thin on the sides and back
-thick = np.interp(at, [0, 0.8, 1.25, 1.6, 2.0, np.pi], [0.46, 0.42, 0.32, 0.28, 0.26, 0.26])
+thick = np.interp(at, [0, 0.8, 1.25, 1.6, 2.0, np.pi], [0.52, 0.48, 0.36, 0.3, 0.28, 0.26])
 thick = thick * (0.7 + 0.3 * smooth(2.0, 3.4, P0[:, 1])) + 0.16 * smooth(3.0, 3.95, P0[:, 1])
-# On the sides and back the hair gets thinner toward its lower edge, so it
-# lies close to the head there instead of ending in a ledge.
-edge = 1 - smooth(0.6, 1.1, at) * (1 - (0.25 + 0.75 * smooth(hl, hl + 0.7, P0[:, 1])))
+# All round, the hair gets thinner toward its edge, so it lies close to the
+# head there and rises gradually, instead of ending in a ledge or a wall.
+edge = 0.25 + 0.75 * smooth(hl, hl + np.where(at < 0.9, 0.9, 0.7), P0[:, 1])
 hairT = hair * thick * edge
 neckline = np.interp(at, [0, 0.7, 1.6, np.pi], [-1.95, -1.75, -1.55, -1.25])
 shirt = smooth(neckline + 0.03, neckline - 0.03, P0[:, 1])
@@ -106,7 +106,7 @@ rib = smooth(neckline + 0.03, neckline - 0.03, P0[:, 1]) * smooth(neckline - 0.3
 N = normals(P)
 
 # ---------- rasterise vertex data into texture space ----------
-attrs = np.c_[P0, hair, shirt, rib, lashv]
+attrs = np.c_[P0, hair, shirt, rib, lashv, N0[:, 2]]
 UVr = np.c_[UV[:, 0], 1 - UV[:, 1]]
 M = mesh.raster(UVr, T, attrs, S)
 holes = np.isnan(M[..., 0])
@@ -121,7 +121,7 @@ mLash = M[..., 6]
 # strands grow) and the exact hairline per texel agree, so it has no spikes.
 X0, Y0, Z0 = M[..., 0], M[..., 1], M[..., 2]
 at0 = np.abs(np.arctan2(X0 - x0, Z0 - zc))
-hl0 = np.interp(at0, HL_AT, HL_Y) - smooth(1.2, 0.3, at0) * 0.08
+hl0 = np.interp(at0, HL_AT, HL_Y)
 mHair = np.minimum(M[..., 3], smooth(hl0 - 0.06, hl0 + 0.2, Y0) * smooth(-0.8, -0.2, Y0))
 # The T-shirt's edge worked out per texel from its 3D position (the
 # mesh's points are too far apart to give a clean edge).
@@ -138,12 +138,94 @@ yy, xx = np.mgrid[0:S, 0:S]
 # skin colour transfer: keep the scan's pores, redness and lips, shift the tone
 faceBox = (np.abs(xx - 512) < 120) & (yy > 330) & (yy < 520)
 leeMean = lee[faceBox].mean(0)
-target = np.array([0.56, 0.44, 0.32])         # medium-brown skin, matched to the photo (see README)
+target = np.array([0.64, 0.51, 0.43])         # the skin colour of my photo's cheeks, so the scan skin and the photo meet without a seam
 skin = lee * (target / leeMean)
 # soften the scan's grey stubble: blend toward a blurred copy around the jaw
 blur = np.asarray(Image.fromarray((np.clip(skin, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6))).astype(float) / 255
 beard = np.clip(1 - ((xx - 512) / 190) ** 2 - ((yy - 560) / 170) ** 2, 0, 1)
 skin = skin * (1 - 0.55 * beard[..., None]) + blur * 0.55 * beard[..., None]
+
+# ---------- my photo on the front of the face ----------
+# The front of the face is painted from my photo, so the brows, moustache,
+# lips and skin tone are mine. Three points line the photo up with the
+# scan: both eye centres and the middle of the mouth. Each texel's spot on
+# the scan (worked out above) gives its spot in the photo through that map.
+# Off the front of the face (sides, ears, neck) the scan's skin, shifted to
+# the photo's tone, takes over with a soft edge.
+PHOTO = os.environ.get('PHOTO', os.path.join(mesh.SCAN, 'abhi.png'))
+photo = Image.open(PHOTO).convert('RGB')
+pw, ph = photo.size
+# Across: both eye centres line up. Down: a few rows are matched by hand
+# (hairline, brows, eyes, base of the nose, mouth, chin) and the rest is
+# spread evenly between them, since my brows sit lower than the scan's.
+PX_PER_UNIT = 105 / 1.30                                   # eye to eye: 105 px in the photo, 1.30 on the scan
+PY_ROWS = [100, 122, 190, 213, 290, 327, 395, 440]          # photo rows
+SCAN_Y = [2.95, 2.75, 1.98, 1.645, 0.88, 0.45, -0.45, -1.0] # the same places on the scan
+UP = 4                                                     # sample a smoothed, 4x bigger copy
+big = np.asarray(photo.resize((pw * UP, ph * UP), Image.BICUBIC)).astype(float) / 255
+px = (172 + (X0 + 0.135) * PX_PER_UNIT) * UP
+py = np.interp(-Y0, [-v for v in SCAN_Y], PY_ROWS) * UP
+def sample(img, x, y):                                     # bilinear lookup
+    x = np.clip(x, 0, img.shape[1] - 1.001); y = np.clip(y, 0, img.shape[0] - 1.001)
+    i, j = np.floor(y).astype(int), np.floor(x).astype(int); fy, fx = (y - i)[..., None], (x - j)[..., None]
+    return (img[i, j] * (1 - fx) * (1 - fy) + img[i, j + 1] * fx * (1 - fy) + img[i + 1, j] * (1 - fx) * fy + img[i + 1, j + 1] * fx * fy)
+pcol = sample(big, px, py)
+# The photo has its own light baked in (shade under the brows, beside the
+# nose and at the mouth corners). Take that out so the 3D lights do the
+# shading: divide by the photo's large-scale skin brightness. Only plain
+# skin counts in that average, so brows and moustache stay dark.
+pa = np.asarray(photo).astype(float) / 255
+def blur8(a, r):
+    return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(float) / 255
+skin0 = ((pa[..., 0] - pa[..., 2] > 0.11) & (pa[..., 0] > 0.35) & (pa[..., 0] < 0.92)).astype(float)
+pl = pa.mean(-1)
+pLow = blur8(pl * skin0, 12) / np.maximum(blur8(skin0, 12), 0.03)
+flat = np.clip((np.median(pl[skin0 > 0]) / np.maximum(pLow, 0.05)) ** 0.5, 0.85, 1.25)
+# but leave the lips and eyes as they are (they are meant to differ from skin)
+yy0, xx0 = np.mgrid[0:ph, 0:pw]
+keep = np.clip(1 - np.hypot((xx0 - 172) / 30, (yy0 - 330) / 13), 0, 1)
+for ex in (120, 225):
+    keep = np.maximum(keep, np.clip(1 - np.hypot((xx0 - ex) / 30, (yy0 - 214) / 15), 0, 1))
+flat = flat * (1 - keep) + keep
+flatBig = np.asarray(Image.fromarray((flat * 100).astype(np.uint8)).resize((pw * UP, ph * UP), Image.BILINEAR)).astype(float)[..., None] / 100
+pcol = pcol * sample(flatBig, px, py)
+# Where the photo shows my face: skin-coloured pixels, with the gaps for the
+# brows, eyes, nostrils and moustache closed up, then a soft edge.
+pa = np.asarray(photo).astype(float) / 255
+skinPx = ((pa[..., 0] - pa[..., 2] > 0.11) & (pa[..., 0] > 0.35) & (pa[..., 0] < 0.92)).astype(np.uint8) * 255
+mask = Image.fromarray(skinPx).filter(ImageFilter.MaxFilter(21)).filter(ImageFilter.MinFilter(21))
+mask = mask.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(5))
+mask = np.asarray(mask.resize((pw * UP, ph * UP), Image.BILINEAR)).astype(float)[..., None] / 255
+wPh = sample(mask, px, py)[..., 0]
+wPh *= smooth(0.35, 0.7, M[..., 7])                      # only the parts that face the front
+wPh *= smooth(1.2, 0.95, np.hypot((px / UP - 172) / 115, (py / UP - 265) / 150))   # stay inside the face oval
+# leave out the eyes themselves: the 3D eyes show there
+for ex in (120, 225):
+    wPh *= smooth(0.75, 1.15, np.hypot((px / UP - ex) / 28, (py / UP - 214) / 14))
+wPh *= smooth(138, 168, py / UP)                           # not the top of the forehead (shaded by the hair in the photo)
+# above the brows, leave out the photo's dark temple shadows under the hair
+tTop = smooth(184, 172, py / UP)
+wPh *= 1 - tTop * (1 - smooth(0.42, 0.55, pcol.mean(-1)))
+wPh *= smooth(400, 365, py / UP)                           # not below the chin (the photo's neck is in shadow)
+# keep the scan's fine skin detail (pores) on top of the photo's colours
+lum = skin.mean(-1)
+lumBlur = np.asarray(Image.fromarray((np.clip(lum, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))).astype(float) / 255
+detail = np.clip(lum / np.maximum(lumBlur, 0.05), 0.85, 1.15)[..., None]
+# match the scan's skin to the photo's colour where the two meet, so there's no seam
+# (only plain skin counts: brows, moustache and shadows would pull it dark)
+plain = pcol.mean(-1) > 0.45
+ring = (wPh > 0.25) & (wPh < 0.75) & plain
+skin = skin * (pcol[ring].mean(0) / skin[ring].mean(0))
+# and even out the scan's own light and dark patches (its forehead is much
+# lighter than its cheeks): pull its large-scale brightness toward the photo's
+want = pcol[(wPh > 0.8) & plain].mean()
+lowL = np.asarray(Image.fromarray((np.clip(skin.mean(-1), 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(24))).astype(float) / 255
+skin = skin * np.clip((want / np.maximum(lowL, 0.05)) ** 0.8, 0.7, 1.3)[..., None]
+# off the photo, keep only the scan's light and dark (pores, stubble) and give
+# it one even skin colour: its own red blotches (temples, lip corners) go
+tone = pcol[ring].mean(0); tone = tone * (want / tone.mean())
+skin = tone * np.clip(skin.mean(-1) / want, 0.72, 1.25)[..., None]
+skin = skin * (1 - wPh[..., None]) + pcol * detail * wPh[..., None]
 
 rng = np.random.default_rng(7)
 def noise(scale, seed):
@@ -168,9 +250,6 @@ brow = np.clip(brow * 1.2, 0, 1) ** 0.9 * (0.5 + 0.5 * strands)
 moust = blob(512, 452, 62, 9, 0) * (0.5 + 0.5 * noise(2, 5))
 chin = blob(512, 600, 40, 26) * (0.25 + 0.4 * noise(2, 6))
 dark = np.array([0.05, 0.035, 0.03])
-skin = skin * (1 - brow[..., None] * 0.92) + dark * brow[..., None] * 0.92
-skin = skin * (1 - moust[..., None] * 0.55) + dark * moust[..., None] * 0.55
-skin = skin * (1 - chin[..., None] * 0.35) + dark * chin[..., None] * 0.35
 
 # lash lines and lid shadow round the eye openings (worked out in 3D above)
 lash = np.clip(mLash, 0, 1)
@@ -209,7 +288,7 @@ idx = T.astype(np.uint16)
 meta = {'count': len(P), 'tris': len(T), 'scale': scale,
         'eyes': [{'c': (np.array(e['c']) - centre).tolist(), 'r': e['r'], 'n': e['n']} for e in eyes],
         'hairMax': 0.6,
-        'credit': 'Head scan by Lee Perry-Smith (Infinite-Realities), CC BY 3.0, via the three.js examples. Slimmed, eyes opened, hair and skin repainted.'}
+        'credit': 'Head scan by Lee Perry-Smith (Infinite-Realities), CC BY 3.0, via the three.js examples. Slimmed, eyes opened, face painted from my photo, hair added.'}
 mj = json.dumps(meta).encode(); mj += b' ' * (-len(mj) % 4)
 parts = [struct.pack('<4sI', b'HEAD', len(mj)), mj]
 for a in (pos, nor, uv, hb, idx):

@@ -45,7 +45,7 @@ It writes `head.json`, `skin.jpg`, `rough.jpg` and `normal.jpg` into
 - **Loads the mesh** (`mesh.py` reads the .glb: positions, normals, texture
   coordinates, triangles).
 - **Slims the face**: pulls each point toward the middle a little, more on
-  the jaw, and moves the soft part under the chin back toward the neck.
+  the jaw and the lower cheeks, and moves the soft part under the chin back toward the neck.
 - **Opens the eyes**: the scan has them closed. For each eye it picks the
   points inside an almond shape (in 3D, seen from the front) and pushes them
   back into the head; an eyeball is placed behind, so it shows through.
@@ -55,10 +55,16 @@ It writes `head.json`, `skin.jpg`, `rough.jpg` and `normal.jpg` into
   sides, so it lies close to the head), where the T-shirt is. The shirt's
   edge and the hair painted on the scalp are worked out per pixel of the
   texture, not per point, so their edges are clean.
-- **Paints a new skin texture**: shifts the scan's skin colour to my skin
-  tone (the `target` colour was picked from my photo's cheeks) while keeping
-  its pores, softens the stubble, adds thick brows,
-  a thin moustache, lash lines, dark hair colour on the scalp and the shirt.
+- **Paints a new skin texture**: the front of the face comes from my photo
+  (`PHOTO`, by default `abhi.png` next to the scan). Each texture pixel knows
+  where it sits on the head, and a map lines that spot up with the photo:
+  across, by the two eyes; down, by a few rows matched by hand (hairline,
+  brows, eyes, base of the nose, mouth, chin). Only plain skin, brows and
+  moustache are taken, with a soft edge, and only where the head faces the
+  front. The photo's own shading is divided out (so the 3D lights do it),
+  and the scan's pores are kept on top. Everywhere else the scan's skin
+  gets one even colour, matched to the photo where the two meet, so there
+  is no seam. Then lash lines, dark hair colour on the scalp and the shirt.
   "Rasterising" means: for every pixel of the texture, find which triangle
   covers it in texture space and blend that triangle's corner values.
 - **Writes `head.json`**: a small binary file (see the top of
@@ -66,5 +72,8 @@ It writes `head.json`, `skin.jpg`, `rough.jpg` and `normal.jpg` into
   it. Positions are 16-bit integers and normals 8-bit, so it's about 320 KB
   instead of over 1 MB of plain numbers.
 
-Numbers to play with: the hairline (`hl`), hair thickness (`thick`), the
-skin `target` colour, the brow strokes, and the eye almond (`lim`).
+Numbers to play with: the hairline (`HL_Y`), hair thickness (`thick`), the
+photo rows (`PY_ROWS` and `SCAN_Y`), and the eye almond (`lim`).
+
+Run it with your own photo: `PHOTO=me.png SCAN_DIR=scan OUT_DIR=../assets python3 build_head.py`.
+A straight-on photo works best; then move `PY_ROWS` to your photo's rows.
