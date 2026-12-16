@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makeup try-on mirror</title>
+<meta name="claude:search" content="A virtual makeup try-on mirror. You turn on your camera or upload a selfie, pick foundation, skin tint, blush, bronzer, highlighter, lipstick, gloss, eyeshadow, eyeliner, lashes or brow products and shades, and see them painted on your face with a before and after slider. Rose and plum page with a large mirror and a product picker, like a beauty store's virtual try-on.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo"></span>Try-on mirror</div>
+  <p>See a product on your own face before you buy it. Everything runs on your device.</p>
+</header>
+
+<main class="app">
+  <section class="stage-wrap">
+    <div class="stage" id="stage">
+      <div class="frame" id="frame">
+        <canvas id="view" aria-label="Your face with the makeup applied"></canvas>
+        <div id="split" class="split" hidden tabindex="0" role="slider" aria-label="Before and after divider"><span>Before</span><i></i><span>After</span></div>
+      </div>
+      <div class="empty" id="empty">
+        <h1>Try it on your face</h1>
+        <p>Turn on the camera for a live mirror, or use a selfie. Nothing leaves your device.</p>
+        <div class="btns">
+          <button type="button" id="camBtn" class="primary">Start camera</button>
+          <label class="btn touch">Take a selfie<input id="selfie" type="file" accept="image/*" capture="user" hidden></label>
+          <label class="btn">Upload a photo<input id="photo" type="file" accept="image/*" hidden></label>
+        </div>
+        <p id="camErr" class="err" hidden>The camera can't be used here, so take a selfie or upload a photo instead. The live mirror works when the app runs from its own web address.</p>
+        <p id="loadMsg" class="small">Loading face tracking…</p>
+      </div>
+      <div class="status" id="status" hidden></div>
+    </div>
+    <div class="stage-bar" id="stageBar" hidden>
+      <button type="button" id="cmpBtn" aria-pressed="false">Before / after</button>
+      <button type="button" id="holdBtn">Hold for bare face</button>
+      <label class="btn">New photo<input id="photo2" type="file" accept="image/*" hidden></label>
+      <button type="button" id="camBtn2">Camera</button>
+      <button type="button" id="srcBtn" class="ghost">Close</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="looks-wrap"><span>Quick looks</span><div id="looks" class="looks"></div></div>
+    <nav id="cats" class="cats" aria-label="Product types"></nav>
+    <div id="catBody" class="cat-body"></div>
+    <p id="matchNote" class="small"></p>
+    <div class="your-look">
+      <div class="yl-h"><h2>Your look</h2><span id="lookTotal"></span><button type="button" id="clearAll" class="ghost" hidden>Clear all</button></div>
+      <ul id="lookList"></ul>
+    </div>
+    <p class="small note">Sample catalogue: product names, prices and shades are made up. A real shop would plug in each brand's own shade data.</p>
+  </section>
+</main>
+
+<script src="vendor/vision_bundle.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/face.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
